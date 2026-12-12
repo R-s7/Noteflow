@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import NotesList from "./components/NotesList";
 import NoteEditor from "./components/NoteEditor";
@@ -35,13 +35,34 @@ const initialNotes: Note[] = [
 ];
 
 export default function App() {
-  const [notes, setNotes] = useState<Note[]>(initialNotes);
-  const [selectedId, setSelectedId] = useState<string | null>("1");
+  const [notes, setNotes] = useState<Note[]>(() => {
+    try {
+      const savedNotes = localStorage.getItem("noteflow:notes");
+
+      return savedNotes
+        ? (JSON.parse(savedNotes) as Note[])
+        : initialNotes;
+    } catch {
+      return initialNotes;
+    }
+  });
+
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => notes[0]?.id ?? null
+  );
+
   const [activeFilter, setActiveFilter] = useState("All Notes");
 
   const selectedNote = notes.find(
     (note) => note.id === selectedId
   );
+
+  useEffect(() => {
+    localStorage.setItem(
+      "noteflow:notes",
+      JSON.stringify(notes)
+    );
+  }, [notes]);
 
   function createNote() {
     const newNote: Note = {
