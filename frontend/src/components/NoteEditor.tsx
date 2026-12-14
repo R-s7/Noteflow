@@ -1,4 +1,4 @@
-import { Archive, Pin, Trash2 } from "lucide-react";
+import { Archive, Pin, Trash2, Save } from "lucide-react";
 import type { Note } from "../types/note.ts";
 
 interface NoteEditorProps {
@@ -7,6 +7,7 @@ interface NoteEditorProps {
   onDelete: (id: string) => void;
   onTogglePin: (id: string) => void;
   onToggleArchive: (id: string) => void;
+  onSave: (note: Note) => void;
 }
 
 export default function NoteEditor({
@@ -15,6 +16,7 @@ export default function NoteEditor({
   onDelete,
   onTogglePin,
   onToggleArchive,
+  onSave,
 }: NoteEditorProps) {
   if (!note) {
     return (
@@ -38,6 +40,14 @@ export default function NoteEditor({
           Last edited {note.updatedAt}
         </span>
 
+        <button
+          onClick={() => onSave(note)}
+          className="flex items-center gap-2 rounded-lg bg-[#8b7cff] px-3 py-2 text-sm text-white hover:bg-[#7969ed]"
+        >
+          <Save size={15} />
+          Save
+        </button>
+
         <div className="flex items-center gap-2">
           <button
             onClick={() => onTogglePin(note.id)}
@@ -48,14 +58,6 @@ export default function NoteEditor({
           </button>
 
           <button
-            onClick={() => onToggleArchive(note.id)}
-            title="Archive note"
-            className="rounded-lg p-2 text-[#92929b] hover:bg-[#24232d] hover:text-white"
-          >
-            <Archive size={17} />
-          </button>
-
-          <button
             onClick={() => onDelete(note.id)}
             title="Delete note"
             className="rounded-lg p-2 text-[#92929b] hover:bg-red-950 hover:text-red-400"
@@ -63,6 +65,13 @@ export default function NoteEditor({
             <Trash2 size={17} />
           </button>
         </div>
+        <button
+            onClick={() => onToggleArchive(note.id)}
+            title="Archive note"
+            className="rounded-lg p-2 text-[#92929b] hover:bg-[#24232d] hover:text-white"
+          >
+            <Archive size={17} />
+          </button>
       </header>
 
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-8 py-12">

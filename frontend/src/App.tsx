@@ -1,150 +1,234 @@
 import { useEffect, useState } from "react";
+
 import Sidebar from "./components/Sidebar";
 import NotesList from "./components/NotesList";
 import NoteEditor from "./components/NoteEditor";
+
+import { notesApi } from "./services/api";
 import type { Note } from "./types/note";
 
-const initialNotes: Note[] = [
-  {
-    id: "1",
-    title: "Welcome to NoteFlow",
-    content:
-      "Welcome to your personal knowledge space.\n\nStart capturing your thoughts, ideas and knowledge here.\n\nThis is where your learning journey begins.",
-    updatedAt: "Today",
-    pinned: true,
-    archived: false,
-  },
-  {
-    id: "2",
-    title: "Learning Full Stack",
-    content:
-      "Frontend:\n- React\n- TypeScript\n- Tailwind CSS\n\nBackend:\n- FastAPI\n- Python\n\nInfrastructure:\n- Docker\n- GitHub Actions",
-    updatedAt: "Yesterday",
-    pinned: false,
-    archived: false,
-  },
-  {
-    id: "3",
-    title: "Project Ideas",
-    content:
-      "Build useful software.\nUnderstand system architecture.\nExplore AI integrations.",
-    updatedAt: "Yesterday",
-    pinned: false,
-    archived: false,
-  },
-];
-
 export default function App() {
-  const [notes, setNotes] = useState<Note[]>(() => {
+  const [notes, setNotes] = useState<Note[]>([]);
+
+  const [selectedId, setSelectedId] =
+    useState<string | null>(null);
+
+  const [activeFilter, setActiveFilter] =
+    useState("All Notes");
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Load notes from PostgreSQL through FastAPI.
+  async function loadNotes() {
     try {
-      const savedNotes = localStorage.getItem("noteflow:notes");
+      setLoading(true);
+      setError("");
 
-      return savedNotes
-        ? (JSON.parse(savedNotes) as Note[])
-        : initialNotes;
-    } catch {
-      return initialNotes;
+      const data = await notesApi.getAll();
+
+      setNotes(data);
+
+      setSelectedId((current) =>
+        data.some((note) => note.id === current)
+          ? current
+          : data[0]?.id ?? null
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load notes."
+      );
+    } finally {
+      setLoading(false);
     }
-  });
+  }
 
-  const [selectedId, setSelectedId] = useState<string | null>(
-    () => notes[0]?.id ?? null
-  );
-
-  const [activeFilter, setActiveFilter] = useState("All Notes");
+  useEffect(() => {
+    void loadNotes();
+  }, []);
 
   const selectedNote = notes.find(
     (note) => note.id === selectedId
   );
 
-  useEffect(() => {
-    localStorage.setItem(
-      "noteflow:notes",
-      JSON.stringify(notes)
-    );
-  }, [notes]);
+  // Create a note in PostgreSQL.
+  async function createNote() {
+    try {
+      setError("");
 
-  function createNote() {
-    const newNote: Note = {
-      id: crypto.randomUUID(),
-      title: "",
-      content: "",
-      updatedAt: "Just now",
-      pinned: false,
-      archived: false,
-    };
+      const newNote = await notesApi.create({
+        title: "Untitled",
+        content: "",
+        pinned: false,
+        archived: false,
+      });
 
-    setNotes((previous) => [newNote, ...previous]);
-    setSelectedId(newNote.id);
-    setActiveFilter("All Notes");
+      setNotes((previous) => [newNote, ...previous]);
+      setSelectedId(newNote.id);
+      setActiveFilter("All Notes");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Creation failed."
+      );
+    }
   }
 
+  // Update local state while the user edits.
   function updateNote(updatedNote: Note) {
     setNotes((previous) =>
       previous.map((note) =>
         note.id === updatedNote.id
-          ? { ...updatedNote, updatedAt: "Just now" }
+          ? updatedNote
           : note
       )
     );
   }
 
-  function deleteNote(id: string) {
-    setNotes((previous) =>
-      previous.filter((note) => note.id !== id)
-    );
+  // Explicitly save edited content.
+  async function saveNote(note: Note) {
+    try {
+      setError("");
 
-    if (selectedId === id) {
-      setSelectedId(null);
+      const saved = await notesApi.update(note.id, {
+        title: note.title,
+        content: note.content,
+        pinned: note.pinned,
+        archived: note.archived,
+      });
+
+      setNotes((previous) =>
+        previous.map((item) =>
+          item.id === saved.id ? saved : item
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Save failed."
+      );
     }
   }
 
-  function togglePin(id: string) {
-    setNotes((previous) =>
-      previous.map((note) =>
-        note.id === id
-          ? { ...note, pinned: !note.pinned }
-          : note
-      )
-    );
+  async function deleteNote(id: string) {
+    try {
+      setError("");
+
+      await notesApi.delete(id);
+
+      setNotes((previous) =>
+        previous.filter((note) => note.id !== id)
+      );
+
+      if (selectedId === id) {
+        setSelectedId(null);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Delete failed."
+      );
+    }
   }
 
-  function toggleArchive(id: string) {
-    setNotes((previous) =>
-      previous.map((note) =>
-        note.id === id
-          ? { ...note, archived: !note.archived }
-          : note
-      )
-    );
+  async function togglePin(id: string) {
+    const note = notes.find((item) => item.id === id);
+    if (!note) return;
 
-    setActiveFilter("All Notes");
-    setSelectedId(null);
+    try {
+      const saved = await notesApi.update(id, {
+        title: note.title,
+        content: note.content,
+        pinned: !note.pinned,
+        archived: note.archived,
+      });
+
+      setNotes((previous) =>
+        previous.map((item) =>
+          item.id === id ? saved : item
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Update failed."
+      );
+    }
+  }
+
+  async function toggleArchive(id: string) {
+    const note = notes.find((item) => item.id === id);
+    if (!note) return;
+
+    try {
+      const saved = await notesApi.update(id, {
+        title: note.title,
+        content: note.content,
+        pinned: note.pinned,
+        archived: !note.archived,
+      });
+
+      setNotes((previous) =>
+        previous.map((item) =>
+          item.id === id ? saved : item
+        )
+      );
+
+      setSelectedId(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Update failed."
+      );
+    }
   }
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#0d0d0f]">
+
       <Sidebar
         activeFilter={activeFilter}
         onFilterChange={setActiveFilter}
         onCreateNote={createNote}
       />
 
-      <NotesList
-        notes={notes}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onCreate={createNote}
-        activeFilter={activeFilter}
-      />
+      {loading ? (
+        <main className="flex flex-1 items-center justify-center text-[#92929b]">
+          Loading your notes...
+        </main>
+      ) : (
+        <>
+          <NotesList
+            notes={notes}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onCreate={createNote}
+            activeFilter={activeFilter}
+          />
 
-      <NoteEditor
-        note={selectedNote}
-        onChange={updateNote}
-        onDelete={deleteNote}
-        onTogglePin={togglePin}
-        onToggleArchive={toggleArchive}
-      />
+          <NoteEditor
+            note={selectedNote}
+            onChange={updateNote}
+            onSave={saveNote}
+            onDelete={deleteNote}
+            onTogglePin={togglePin}
+            onToggleArchive={toggleArchive}
+          />
+        </>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="fixed bottom-5 right-5 max-w-sm rounded-lg border border-red-900 bg-[#241416] px-4 py-3 text-sm text-red-300"
+        >
+          {error}
+          <button
+            onClick={() => setError("")}
+            className="ml-3 underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
     </div>
   );
 }
