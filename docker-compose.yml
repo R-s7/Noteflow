@@ -1,0 +1,25 @@
+services:
+
+  db:
+    image: postgres:17
+    container_name: noteflow-db
+
+    environment:
+      POSTGRES_USER: noteflow
+      POSTGRES_PASSWORD: noteflow_dev
+      POSTGRES_DB: noteflow
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - noteflow_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noteflow -d noteflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  noteflow_data:
