@@ -1,13 +1,16 @@
-# Environment variables
-.env
-.env.*
-!.env.example
-
-# Python
-__pycache__/
-*.py[cod]
+# Python environments
 .venv/
 venv/
+__pycache__/
+*.py[cod]
+
+# Environment secrets
+.env
+.env.*
+
+# Testing
+.pytest_cache/
+.coverage
 
 # Node
 node_modules/
@@ -16,11 +19,3 @@ dist/
 # IDE
 .vscode/
 .idea/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Test artifacts
-.pytest_cache/
-.coverage
